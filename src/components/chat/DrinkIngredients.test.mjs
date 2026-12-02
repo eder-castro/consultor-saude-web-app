@@ -118,3 +118,77 @@ test("ao salvar, cada ingrediente leva o nome do suco entre parênteses", async 
   // O card salvo continua mostrando o nome curto, recuado abaixo do suco.
   expect(screen.getByText("Couve")).toBeTruthy();
 });
+
+test("bebida batida da foto troca de bebida com um toque e traz os ingredientes", () => {
+  let latest;
+  render(
+    createElement(ValidationCard, {
+      operationId: "mixed-drink",
+      status: "pending",
+      onResolved() {},
+      onEdited: (groups) => {
+        latest = groups;
+      },
+      payload: {
+        grupos: [
+          {
+            evento_tipo: "alimentacao",
+            data: "2026-12-02",
+            horario: "08:00",
+            itens: [
+              {
+                id: "b1",
+                item: "Vitamina",
+                quantidade_estimada: "300 ml",
+                confirmado: true,
+                bebida_preparada: true,
+                descricao_foto: "Bebida batida (clara)",
+                opcoes_bebida: [
+                  {
+                    nome: "Suco funcional",
+                    tipo: "suco",
+                    ingredientes: [
+                      { item: "Couve", quantidade_estimada: "2 folhas" },
+                      { item: "Limão", quantidade_estimada: "1/2 unidade" },
+                    ],
+                  },
+                  {
+                    nome: "Vitamina",
+                    tipo: "vitamina",
+                    ingredientes: [{ item: "Banana", quantidade_estimada: "1 unidade" }],
+                  },
+                ],
+              },
+              {
+                id: "i1",
+                item: "Banana",
+                quantidade_estimada: "1 unidade",
+                confirmado: true,
+                ingrediente_de: "b1",
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  expect(screen.getByText("Na foto: Bebida batida (clara)")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Vitamina" }).getAttribute("aria-pressed")).toBe(
+    "true",
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Suco funcional" }));
+
+  expect(screen.getByRole("button", { name: "Suco funcional" }).getAttribute("aria-pressed")).toBe(
+    "true",
+  );
+  expect(screen.queryByRole("button", { name: "Corrigir Banana" })).toBeNull();
+  expect(latest[0].itens.map((item) => [item.item, item.ingrediente_de ?? null])).toEqual([
+    ["Suco funcional", null],
+    ["Couve", "b1"],
+    ["Limão", "b1"],
+  ]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Outra" }));
+  expect(screen.getByLabelText("Item").value).toBe("Suco funcional");
+});

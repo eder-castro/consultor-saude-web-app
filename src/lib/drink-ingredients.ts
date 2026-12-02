@@ -24,6 +24,41 @@ export function withIngredientRecordNames(groups: ValidationGroup[]): Validation
   });
 }
 
+type DrinkOption = NonNullable<Item["opcoes_bebida"]>[number];
+
+// Escolher uma bebida da semana para a "bebida batida": troca o nome e os ingredientes.
+export function withDrinkChosen(
+  items: Item[],
+  drinkId: string,
+  option: DrinkOption,
+  newId: () => string,
+): Item[] {
+  const result: Item[] = [];
+  for (const item of items) {
+    if (item.ingrediente_de === drinkId) continue;
+    if (item.id !== drinkId) {
+      result.push(item);
+      continue;
+    }
+    result.push({ ...item, item: option.nome, confirmado: true });
+    for (const ingredient of option.ingredientes) {
+      result.push({ id: newId(), ...ingredient, confirmado: true, ingrediente_de: drinkId });
+    }
+  }
+  return result;
+}
+
+export function sameDrinkName(a: string, b: string) {
+  const fold = (text: string) =>
+    text
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  return fold(a) === fold(b);
+}
+
 // Remover a bebida leva junto os ingredientes dela.
 export function withoutItem(items: Item[], id: string): Item[] {
   return items.filter((item) => item.id !== id && item.ingrediente_de !== id);

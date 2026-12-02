@@ -10,6 +10,12 @@ da bebida para o usuário conferir, tirar ou acrescentar. A lista sai, nesta ord
 No banco, cada ingrediente é uma linha comum de alimentação com o nome da bebida entre
 parênteses, por exemplo "Couve (Suco funcional)". É esse padrão que a busca da semana lê.
 Linhas antigas no formato "Suco funcional (couve, limão)" também são aproveitadas.
+
+Em fotos o Gemini não deduz o que há numa bebida misturada e devolve algo como
+"Bebida batida (clara)". Essa bebida vem "a identificar": o card oferece os sucos e
+vitaminas da semana como opções ("É qual?") e já aplica um palpite pela cor, que o usuário
+troca com um toque. Clara, branca, bege ou creme sugere vitamina (feita com leite);
+escura, marrom, verde, roxa etc. sugere suco.
 """
 
 from __future__ import annotations
@@ -31,6 +37,17 @@ _NAME_INGREDIENTS = re.compile(
     re.IGNORECASE,
 )
 _PAREN_LIST = re.compile(r"\((?P<list>[^()]+)\)")
+_MIXED_DRINK = re.compile(
+    r"^\s*(?:bebidas?\s+(?:batidas?|misturadas?|cremosas?|liquidificadas?)|shakes?)\b",
+    re.IGNORECASE,
+)
+_LIGHT = re.compile(r"\b(?:clar[ao]s?|branc[ao]s?|bege|creme|esbranquiçad[ao]s?)\b", re.IGNORECASE)
+_DARK = re.compile(
+    r"\b(?:escur[ao]s?|marrom|marrons|verdes?|rox[ao]s?|vermelh[ao]s?|amarel[ao]s?|"
+    r"laranjas?|alaranjad[ao]s?|rosas?|rosad[ao]s?|vinho)\b",
+    re.IGNORECASE,
+)
+MAX_OPTIONS = 4
 
 
 def _fold(text: str) -> str:
@@ -39,7 +56,9 @@ def _fold(text: str) -> str:
 
 
 def drink_kind(name: str) -> str | None:
-    """'suco' ou 'vitamina' quando o item é uma bebida batida/espremida; senão None."""
+    """'suco' ou 'vitamina'; 'a_identificar' para "bebida batida" de foto; senão None."""
+    if _MIXED_DRINK.match(name or ""):
+        return "a_identificar"
     ingredient_row = _INGREDIENT_ROW.match(name or "")
     if ingredient_row and not _DRINK_WORD.search(ingredient_row.group("ingredient")):
         return None
@@ -62,6 +81,9 @@ def _split(text: str) -> list[str]:
 
 
 def ingredients_in_name(name: str) -> list[str]:
+    # Em "Bebida batida (cor marrom)" o parêntese descreve a cor, não os ingredientes.
+    if _MIXED_DRINK.match(name or ""):
+        return []
     found: list[str] = []
     match = _NAME_INGREDIENTS.match(name or "")
     if match:
@@ -157,6 +179,44 @@ def suggested_ingredients(name: str, rows: list[dict[str, Any]]) -> list[dict[st
     return suggestions
 
 
+def guessed_kind(name: str) -> str | None:
+    """Palpite pela cor descrita na foto: clara → vitamina; escura/colorida → suco."""
+    if _LIGHT.search(name or ""):
+        return "vitamina"
+    if _DARK.search(name or ""):
+        return "suco"
+    return None
+
+
+def drink_options(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Sucos/vitaminas da semana, do mais recente, com os ingredientes da última vez."""
+    options: dict[str, dict[str, Any]] = {}
+    for entry in history_entries(rows):
+        if entry["kind"] not in {"suco", "vitamina"}:
+            continue
+        key = _fold(entry["drink"])
+        option = options.get(key)
+        if option is None:
+            if len(options) >= MAX_OPTIONS:
+                continue
+            option = options[key] = {
+                "nome": entry["drink"], "tipo": entry["kind"],
+                "ocasiao": entry["occasion"], "ingredientes": [],
+            }
+        if entry["occasion"] != option["ocasiao"]:
+            continue
+        if _fold(entry["ingredient"]) in {_fold(i["item"]) for i in option["ingredientes"]}:
+            continue
+        if len(option["ingredientes"]) < MAX_INGREDIENTS:
+            option["ingredientes"].append(
+                {"item": entry["ingredient"], "quantidade_estimada": entry["quantity"]},
+            )
+    return [
+        {"nome": o["nome"], "tipo": o["tipo"], "ingredientes": o["ingredientes"]}
+        for o in options.values() if o["ingredientes"]
+    ]
+
+
 def has_drinks(payload: dict[str, Any]) -> bool:
     return any(
         group.get("evento_tipo") == "alimentacao"
@@ -184,6 +244,22 @@ def expand_drinks(payload: dict[str, Any], rows: list[dict[str, Any]]) -> dict[s
             drink_id = str(item.get("id") or uuid4())
             expanded[-1] = {**item, "id": drink_id, "bebida_preparada": True}
             if drink_id in linked:
+                continue
+            if drink_kind(name) == "a_identificar":
+                options = drink_options(rows)
+                guess = guessed_kind(name)
+                chosen = next((o for o in options if o["tipo"] == guess), None) if guess else None
+                expanded[-1] = {
+                    **expanded[-1],
+                    "descricao_foto": name,
+                    "opcoes_bebida": options,
+                    **({"item": chosen["nome"]} if chosen else {}),
+                }
+                for ingredient in (chosen or {}).get("ingredientes", []):
+                    expanded.append({
+                        "id": str(uuid4()), **ingredient, "confirmado": True,
+                        "ingrediente_de": drink_id,
+                    })
                 continue
             for suggestion in suggested_ingredients(name, rows):
                 expanded.append({"id": str(uuid4()), **suggestion, "ingrediente_de": drink_id})

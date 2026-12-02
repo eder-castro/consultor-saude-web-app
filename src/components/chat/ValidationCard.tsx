@@ -1,7 +1,13 @@
 import { Fragment, useCallback, useRef, useState } from "react";
 import { Check, Plus, Trash2, X } from "lucide-react";
 import { ReviewItemRow } from "./ReviewItemRow";
-import { withIngredientAdded, withIngredientRecordNames, withoutItem } from "@/lib/drink-ingredients";
+import {
+  sameDrinkName,
+  withDrinkChosen,
+  withIngredientAdded,
+  withIngredientRecordNames,
+  withoutItem,
+} from "@/lib/drink-ingredients";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -155,6 +161,21 @@ export function ValidationCard({ operationId, payload, status, onResolved, onEdi
               itens: drinkId
                 ? withIngredientAdded(group.itens, drinkId, item)
                 : [...group.itens, item],
+            }
+          : group,
+      ),
+    );
+  }
+
+  function chooseDrink(groupIndex: number, drinkId: string, option: NonNullable<Item["opcoes_bebida"]>[number]) {
+    setEditingId(null);
+    setRemovingId(null);
+    setGroups((current) =>
+      current.map((group, index) =>
+        index === groupIndex
+          ? {
+              ...group,
+              itens: withDrinkChosen(group.itens, drinkId, option, () => Math.random().toString(36).slice(2, 10)),
             }
           : group,
       ),
@@ -412,6 +433,40 @@ export function ValidationCard({ operationId, payload, status, onResolved, onEdi
                       onRemove={() => remove(groupIndex, it.id)}
                       onChange={(patch) => update(groupIndex, it.id, patch)}
                     />
+                    {!readonly && it.opcoes_bebida !== undefined && editingId !== it.id && (
+                      <li className="space-y-1.5 pb-2.5 pl-8">
+                        {it.descricao_foto && (
+                          <p className="text-xs text-muted-foreground">Na foto: {it.descricao_foto}</p>
+                        )}
+                        <div role="group" aria-label={`Qual bebida é ${it.descricao_foto ?? it.item}?`}
+                          className="flex flex-wrap items-center gap-1.5">
+                          <span className="mr-0.5 text-sm text-muted-foreground">É qual?</span>
+                          {it.opcoes_bebida.map((option) => {
+                            const selected = sameDrinkName(option.nome, it.item);
+                            return (
+                              <button
+                                key={option.nome}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => chooseDrink(groupIndex, it.id, option)}
+                                className={`h-8 rounded-full border px-3 text-sm ${selected
+                                  ? "border-primary bg-primary text-primary-foreground"
+                                  : "border-border bg-background text-foreground"}`}
+                              >
+                                {option.nome}
+                              </button>
+                            );
+                          })}
+                          <button
+                            type="button"
+                            onClick={() => { setRemovingId(null); setEditingId(it.id); }}
+                            className="h-8 rounded-full border border-dashed border-border px-3 text-sm text-muted-foreground"
+                          >
+                            Outra
+                          </button>
+                        </div>
+                      </li>
+                    )}
                     {closesDrink && (
                       <li className="pl-8">
                         <Button

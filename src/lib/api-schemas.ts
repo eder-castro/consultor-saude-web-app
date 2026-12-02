@@ -47,6 +47,18 @@ export const ItemSchema = z.object({
   // ingrediente aponta para o `id` dela em `ingrediente_de`.
   bebida_preparada: z.boolean().optional(),
   ingrediente_de: z.string().optional(),
+  // "Bebida batida (clara)" de foto: a descrição original e as bebidas da semana que o
+  // usuário pode escolher ("É qual?"), cada uma com os ingredientes da última vez.
+  descricao_foto: z.string().optional(),
+  opcoes_bebida: z
+    .array(
+      z.object({
+        nome: z.string(),
+        tipo: z.string().optional(),
+        ingredientes: z.array(z.object({ item: z.string(), quantidade_estimada: z.string() })),
+      }),
+    )
+    .optional(),
 });
 export type Item = z.infer<typeof ItemSchema>;
 

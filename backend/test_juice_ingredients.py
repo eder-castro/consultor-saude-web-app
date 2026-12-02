@@ -2,6 +2,8 @@ import unittest
 
 from backend.juice_ingredients import (
     drink_kind,
+    drink_options,
+    guessed_kind,
     expand_drinks,
     has_drinks,
     ingredients_in_name,
@@ -129,6 +131,56 @@ class ExpandDrinksTest(unittest.TestCase):
             {"id": "x", "item": "Vitamina D", "quantidade_estimada": "1 cápsula",
              "confirmado": True},
         ]}]}))
+
+
+class MixedDrinkTest(unittest.TestCase):
+    def test_bebida_batida_da_foto_fica_a_identificar_sem_virar_ingrediente(self):
+        self.assertEqual(drink_kind("Bebida batida (cor marrom)"), "a_identificar")
+        self.assertEqual(ingredients_in_name("Bebida batida (cor marrom)"), [])
+        self.assertEqual(guessed_kind("Bebida batida (clara)"), "vitamina")
+        self.assertEqual(guessed_kind("Bebida batida (cor marrom)"), "suco")
+        self.assertEqual(guessed_kind("Bebida batida (escura)"), "suco")
+        self.assertIsNone(guessed_kind("Bebida batida"))
+
+    def test_opcoes_sao_as_bebidas_da_semana_com_ingredientes_da_ultima_vez(self):
+        options = drink_options(WEEK)
+        self.assertEqual([(o["nome"], o["tipo"]) for o in options],
+                         [("Suco funcional", "suco"), ("Vitamina", "vitamina")])
+        self.assertEqual([i["item"] for i in options[0]["ingredientes"]],
+                         ["Couve", "Limão", "Gengibre"])
+
+    def test_cada_bebida_batida_recebe_o_palpite_pela_cor(self):
+        payload = {"grupos": [{"evento_tipo": "alimentacao", "itens": [
+            {"id": "b1", "item": "Bebida batida (clara)", "quantidade_estimada": "300 ml",
+             "confirmado": True},
+            {"id": "b2", "item": "Bebida batida (escura)", "quantidade_estimada": "300 ml",
+             "confirmado": True},
+            {"id": "b3", "item": "Bebida batida", "quantidade_estimada": "200 ml",
+             "confirmado": True},
+        ]}]}
+        self.assertTrue(has_drinks(payload))
+        items = expand_drinks(payload, WEEK)["grupos"][0]["itens"]
+        self.assertEqual(
+            [(i["item"], i.get("ingrediente_de")) for i in items],
+            [
+                ("Vitamina", None), ("Banana", "b1"),
+                ("Suco funcional", None), ("Couve", "b2"), ("Limão", "b2"), ("Gengibre", "b2"),
+                ("Bebida batida", None),
+            ],
+        )
+        self.assertEqual(items[0]["descricao_foto"], "Bebida batida (clara)")
+        self.assertEqual(len(items[0]["opcoes_bebida"]), 2)
+        self.assertTrue(all(i["bebida_preparada"] for i in items if not i.get("ingrediente_de")))
+
+    def test_sem_historico_a_bebida_fica_com_o_nome_da_foto(self):
+        payload = {"grupos": [{"evento_tipo": "alimentacao", "itens": [
+            {"id": "b1", "item": "Bebida batida (clara)", "quantidade_estimada": "300 ml",
+             "confirmado": True},
+        ]}]}
+        items = expand_drinks(payload, [])["grupos"][0]["itens"]
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["item"], "Bebida batida (clara)")
+        self.assertEqual(items[0]["opcoes_bebida"], [])
 
 
 if __name__ == "__main__":
