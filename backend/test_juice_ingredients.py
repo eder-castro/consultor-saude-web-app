@@ -149,28 +149,24 @@ class MixedDrinkTest(unittest.TestCase):
         self.assertEqual([i["item"] for i in options[0]["ingredientes"]],
                          ["Couve", "Limão", "Gengibre"])
 
-    def test_cada_bebida_batida_recebe_o_palpite_pela_cor(self):
+    def test_bebida_batida_pergunta_sem_escolher_e_ordena_pela_cor(self):
         payload = {"grupos": [{"evento_tipo": "alimentacao", "itens": [
             {"id": "b1", "item": "Bebida batida (clara)", "quantidade_estimada": "300 ml",
              "confirmado": True},
             {"id": "b2", "item": "Bebida batida (escura)", "quantidade_estimada": "300 ml",
              "confirmado": True},
-            {"id": "b3", "item": "Bebida batida", "quantidade_estimada": "200 ml",
-             "confirmado": True},
         ]}]}
         self.assertTrue(has_drinks(payload))
         items = expand_drinks(payload, WEEK)["grupos"][0]["itens"]
-        self.assertEqual(
-            [(i["item"], i.get("ingrediente_de")) for i in items],
-            [
-                ("Vitamina", None), ("Banana", "b1"),
-                ("Suco funcional", None), ("Couve", "b2"), ("Limão", "b2"), ("Gengibre", "b2"),
-                ("Bebida batida", None),
-            ],
-        )
+        self.assertEqual([i["item"] for i in items],
+                         ["Bebida batida (clara)", "Bebida batida (escura)"])
+        self.assertFalse(any(i.get("ingrediente_de") for i in items))
+        self.assertEqual([o["nome"] for o in items[0]["opcoes_bebida"]],
+                         ["Vitamina", "Suco funcional"])
+        self.assertEqual([o["nome"] for o in items[1]["opcoes_bebida"]],
+                         ["Suco funcional", "Vitamina"])
         self.assertEqual(items[0]["descricao_foto"], "Bebida batida (clara)")
-        self.assertEqual(len(items[0]["opcoes_bebida"]), 2)
-        self.assertTrue(all(i["bebida_preparada"] for i in items if not i.get("ingrediente_de")))
+        self.assertTrue(all(i["bebida_preparada"] for i in items))
 
     def test_sem_historico_a_bebida_fica_com_o_nome_da_foto(self):
         payload = {"grupos": [{"evento_tipo": "alimentacao", "itens": [

@@ -11,8 +11,9 @@ Mudanças relevantes, agrupadas por período. Formato inspirado em
   citados no nome ou dos sucos salvos nos últimos 7 dias (os do último suco já marcados), com
   botão para acrescentar e toque longo para tirar. Cada ingrediente é salvo como
   "Couve (Suco funcional)".
-- "Bebida batida" das fotos vira bebida a identificar: o card oferece os sucos e vitaminas da
-  semana ("É qual?") e já aplica um palpite pela cor (clara → vitamina; escura → suco).
+- "Bebida batida" das fotos vira bebida a identificar: o card pergunta "É qual?" com os sucos e
+  vitaminas da semana e o usuário escolhe. A cor só ordena as opções (clara → vitaminas
+  primeiro; escura → sucos primeiro).
 
 ### Alterado
 - O desenvolvimento passa a ser feito localmente com Claude Code; o Replit fica só para publicação.

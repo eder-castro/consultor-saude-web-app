@@ -12,10 +12,10 @@ parênteses, por exemplo "Couve (Suco funcional)". É esse padrão que a busca d
 Linhas antigas no formato "Suco funcional (couve, limão)" também são aproveitadas.
 
 Em fotos o Gemini não deduz o que há numa bebida misturada e devolve algo como
-"Bebida batida (clara)". Essa bebida vem "a identificar": o card oferece os sucos e
-vitaminas da semana como opções ("É qual?") e já aplica um palpite pela cor, que o usuário
-troca com um toque. Clara, branca, bege ou creme sugere vitamina (feita com leite);
-escura, marrom, verde, roxa etc. sugere suco.
+"Bebida batida (clara)". Essa bebida vem "a identificar": o card pergunta "É qual?" com os
+sucos e vitaminas da semana, e o usuário escolhe; nada é aplicado sozinho. A cor só ordena
+as opções: clara, branca, bege ou creme põe as vitaminas (feitas com leite) primeiro;
+escura, marrom, verde, roxa etc. põe os sucos primeiro.
 """
 
 from __future__ import annotations
@@ -246,20 +246,9 @@ def expand_drinks(payload: dict[str, Any], rows: list[dict[str, Any]]) -> dict[s
             if drink_id in linked:
                 continue
             if drink_kind(name) == "a_identificar":
-                options = drink_options(rows)
                 guess = guessed_kind(name)
-                chosen = next((o for o in options if o["tipo"] == guess), None) if guess else None
-                expanded[-1] = {
-                    **expanded[-1],
-                    "descricao_foto": name,
-                    "opcoes_bebida": options,
-                    **({"item": chosen["nome"]} if chosen else {}),
-                }
-                for ingredient in (chosen or {}).get("ingredientes", []):
-                    expanded.append({
-                        "id": str(uuid4()), **ingredient, "confirmado": True,
-                        "ingrediente_de": drink_id,
-                    })
+                options = sorted(drink_options(rows), key=lambda o: o["tipo"] != guess)
+                expanded[-1] = {**expanded[-1], "descricao_foto": name, "opcoes_bebida": options}
                 continue
             for suggestion in suggested_ingredients(name, rows):
                 expanded.append({"id": str(uuid4()), **suggestion, "ingrediente_de": drink_id})
