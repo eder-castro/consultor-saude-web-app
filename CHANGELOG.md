@@ -7,6 +7,10 @@ Mudanças relevantes, agrupadas por período. Formato inspirado em
 
 ### Adicionado
 - Documentação: `README.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `ROADMAP.md`, `CHANGELOG.md`, `docs/API.md`.
+- Sucos e vitaminas abertos em ingredientes no card de registro. A lista vem dos ingredientes
+  citados no nome ou dos sucos salvos nos últimos 7 dias (os do último suco já marcados), com
+  botão para acrescentar e toque longo para tirar. Cada ingrediente é salvo como
+  "Couve (Suco funcional)".
 
 ### Alterado
 - O desenvolvimento passa a ser feito localmente com Claude Code; o Replit fica só para publicação.

@@ -43,6 +43,10 @@ export const ItemSchema = z.object({
   sono_rem_min: z.string().nullable().optional(),
   acordado_min: z.string().nullable().optional(),
   sono_niveis: SleepLevelsSchema.nullable().optional(),
+  // Suco/vitamina aberto em ingredientes: a bebida tem `bebida_preparada` e cada
+  // ingrediente aponta para o `id` dela em `ingrediente_de`.
+  bebida_preparada: z.boolean().optional(),
+  ingrediente_de: z.string().optional(),
 });
 export type Item = z.infer<typeof ItemSchema>;
 

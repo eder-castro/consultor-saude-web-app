@@ -1,6 +1,7 @@
-import { useCallback, useRef, useState } from "react";
+import { Fragment, useCallback, useRef, useState } from "react";
 import { Check, Plus, Trash2, X } from "lucide-react";
 import { ReviewItemRow } from "./ReviewItemRow";
+import { withIngredientAdded, withIngredientRecordNames, withoutItem } from "@/lib/drink-ingredients";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -129,13 +130,21 @@ export function ValidationCard({ operationId, payload, status, onResolved, onEdi
     setGroups((current) =>
       current.map((group, index) =>
         index === groupIndex
-          ? { ...group, itens: group.itens.filter((item) => item.id !== id) }
+          ? { ...group, itens: withoutItem(group.itens, id) }
           : group,
       ),
     );
   }
-  function add(groupIndex: number) {
+  // Sem `drinkId`, acrescenta um item ao fim do grupo; com ele, um ingrediente do suco.
+  function add(groupIndex: number, drinkId?: string) {
     const id = Math.random().toString(36).slice(2, 10);
+    const item: Item = {
+      id,
+      item: "",
+      quantidade_estimada: "",
+      confirmado: true,
+      ...(drinkId ? { ingrediente_de: drinkId } : {}),
+    };
     setRemovingId(null);
     setEditingId(id);
     setGroups((current) =>
@@ -143,15 +152,9 @@ export function ValidationCard({ operationId, payload, status, onResolved, onEdi
         index === groupIndex
           ? {
               ...group,
-              itens: [
-                ...group.itens,
-                {
-                  id,
-                  item: "",
-                  quantidade_estimada: "",
-                  confirmado: true,
-                },
-              ],
+              itens: drinkId
+                ? withIngredientAdded(group.itens, drinkId, item)
+                : [...group.itens, item],
             }
           : group,
       ),
@@ -239,7 +242,8 @@ export function ValidationCard({ operationId, payload, status, onResolved, onEdi
     setSaving(true);
     setSaveError(null);
     try {
-      const saved = await saveRecords({ operation_id: operationId, grupos: normalizedGroups,
+      const saved = await saveRecords({ operation_id: operationId,
+        grupos: withIngredientRecordNames(normalizedGroups),
         sleep_replacements: sleepReview.replacements });
       toast.success(`${selectedCount} item(s) salvos.`);
       setGroups(selectedGroups);
@@ -381,12 +385,19 @@ export function ValidationCard({ operationId, payload, status, onResolved, onEdi
               </div>
             )}
             <ul className={simpleItems ? "divide-y divide-border/50" : "space-y-3"}>
-              {group.itens.map((it) => {
+              {group.itens.map((it, itemIndex) => {
                 if (simpleItems) {
+                  // Depois do último ingrediente de um suco (ou da própria bebida, se ainda
+                  // não tem ingredientes), um botão acrescenta outro ingrediente.
+                  const drinkId = it.bebida_preparada ? it.id : it.ingrediente_de;
+                  const closesDrink = !readonly && drinkId !== undefined &&
+                    group.itens.some((other) => other.id === drinkId) &&
+                    group.itens[itemIndex + 1]?.ingrediente_de !== drinkId;
                   return (
+                    <Fragment key={it.id}>
                     <ReviewItemRow
-                      key={it.id}
                       item={it}
+                      nested={it.ingrediente_de !== undefined}
                       readonly={readonly}
                       mode={editingId === it.id ? "edit" : removingId === it.id ? "confirm-remove" : "view"}
                       quantityPlaceholder={group.evento_tipo === "peso" ? "Ex.: 93,7 kg" : "Ex.: 2 colheres"}
@@ -401,6 +412,20 @@ export function ValidationCard({ operationId, payload, status, onResolved, onEdi
                       onRemove={() => remove(groupIndex, it.id)}
                       onChange={(patch) => update(groupIndex, it.id, patch)}
                     />
+                    {closesDrink && (
+                      <li className="pl-8">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => add(groupIndex, drinkId)}
+                          className="-ml-2 h-10 text-sm text-muted-foreground"
+                        >
+                          <Plus className="size-4" /> Ingrediente
+                        </Button>
+                      </li>
+                    )}
+                    </Fragment>
                   );
                 }
                 const isExercise = group.evento_tipo === "exercicio";

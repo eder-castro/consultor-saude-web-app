@@ -26,6 +26,7 @@ from backend.storage_requests import storage_helper_turn
 from backend.day_analysis import analyze_day, is_day_analysis_request
 from backend.period_analysis import analyze_period, parse_period_request
 from backend.photo_portions import food_items_needing_portions
+from backend.juice_ingredients import expand_drinks, has_drinks
 from backend.sleep_photo_review import (
     SleepLevels, merge_sleep_readings, missing_sleep_phases, sleep_sessions, sleep_photo_warnings, sleep_reading_schema,
 )
@@ -834,7 +835,7 @@ async def process_input(
                     status_code=422,
                     detail="A meta hídrica ainda não foi informada como atingida. Informe o volume consumido para registrar.",
                 )
-        return extracted
+        return await with_drink_ingredients(extracted, user["id"])
     except HTTPException as error:
         if (
             (body.images or body.image_base64)
@@ -858,8 +859,23 @@ async def process_input(
         ):
             draft = meal_draft_when_ai_unavailable(body.text)
             if draft is not None:
-                return draft
+                return await with_drink_ingredients(draft, user["id"])
         raise
+
+
+async def with_drink_ingredients(payload: Any, owner_id: str) -> Any:
+    """Abre sucos e vitaminas em ingredientes, sugeridos pelos sucos salvos na semana."""
+    if not isinstance(payload, dict) or not has_drinks(payload):
+        return payload
+    rows: list[dict[str, Any]] = []
+    try:
+        found = await run_supabase_helper("recent-drinks", payload={"owner_id": owner_id})
+        if isinstance(found.get("rows"), list):
+            rows = [row for row in found["rows"] if isinstance(row, dict)]
+    except HTTPException as error:
+        # Sem o histórico, a bebida ainda aparece e o usuário pode incluir os ingredientes.
+        logger.warning("Ingredientes de sucos da semana indisponíveis: HTTP %s", error.status_code)
+    return expand_drinks(payload, rows)
 
 
 async def process_pending_photo_job() -> bool:
@@ -875,7 +891,9 @@ async def process_pending_photo_job() -> bool:
         if not body.images and not body.image_base64:
             raise ValueError("Tarefa sem foto")
         context = await run_supabase_helper("context", payload={"owner_id": job["owner_id"]})
-        result = await analyze_with_gemini(body, context=context)
+        result = await with_drink_ingredients(
+            await analyze_with_gemini(body, context=context), job["owner_id"],
+        )
         status = "ready"
     except HTTPException as error:
         if (
@@ -1692,6 +1710,9 @@ Regras específicas:
   explicitamente informado. Nunca omita uma duração legível e nunca calcule uma
   fase ausente por subtração do total. Se o dado estiver ausente ou ilegível,
   retorne null e explique a limitação em motivos_revisao;
+- suco, vitamina ou smoothie é UM item com o nome da bebida. Se o usuário citar os
+  ingredientes, coloque-os no nome (por exemplo "Suco de couve, limão e gengibre"),
+  sem criar itens separados para eles; o app separa os ingredientes depois;
 - fotos de refeições devem gerar alimentação com um item por alimento visível;
     - para cada alimento ou bebida visível em foto, estime apenas a porção que
       efetivamente aparece. Não confunda capacidade do copo com volume consumido,

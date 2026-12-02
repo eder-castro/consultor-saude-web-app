@@ -11,6 +11,8 @@ type Props = {
   item: Item;
   mode: Mode;
   readonly: boolean;
+  /** Ingrediente de um suco/vitamina: fica recuado abaixo da bebida. */
+  nested?: boolean;
   quantityPlaceholder?: string;
   onEdit: () => void;
   onDone: () => void;
@@ -26,6 +28,7 @@ export function ReviewItemRow({
   item,
   mode,
   readonly,
+  nested = false,
   quantityPlaceholder = "Quantidade",
   onEdit,
   onDone,
@@ -35,11 +38,11 @@ export function ReviewItemRow({
   onChange,
 }: Props) {
   const press = useLongPress(onAskRemove, onEdit, readonly);
-  const name = item.item.trim() || "Novo item";
+  const name = item.item.trim() || (nested ? "Novo ingrediente" : "Novo item");
 
   if (!readonly && mode === "edit") {
     return (
-      <li className="space-y-2 py-3">
+      <li className={cn("space-y-2 py-3", nested && "pl-8")}>
         <label className="block text-xs text-muted-foreground">
           Item
           <Input
@@ -78,7 +81,12 @@ export function ReviewItemRow({
 
   if (!readonly && mode === "confirm-remove") {
     return (
-      <li className="-mx-2 flex min-h-11 items-center justify-between gap-2 rounded-xl bg-destructive/10 px-2 py-1.5">
+      <li
+        className={cn(
+          "-mx-2 flex min-h-11 items-center justify-between gap-2 rounded-xl bg-destructive/10 px-2 py-1.5",
+          nested && "ml-6",
+        )}
+      >
         <span className="min-w-0 break-words text-[15px]">
           Remover <strong className="font-semibold">{name}</strong>?
         </span>
@@ -104,7 +112,13 @@ export function ReviewItemRow({
   );
 
   return (
-    <li className={cn("flex items-center", !item.confirmado && "opacity-60")}>
+    <li
+      className={cn(
+        "flex items-center",
+        nested && (readonly ? "pl-6" : "pl-8"),
+        !item.confirmado && "opacity-60",
+      )}
+    >
       {!readonly && (
         <button
           type="button"

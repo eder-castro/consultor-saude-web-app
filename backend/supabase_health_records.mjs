@@ -984,6 +984,26 @@ async function rowsForDate(connectors, table, data, ownerId, select, order) {
   return response.json();
 }
 
+// Sucos e vitaminas dos últimos 7 dias, para sugerir os ingredientes de uma bebida nova.
+// Os ingredientes ficam salvos como "Couve (Suco funcional)"; linhas antigas podem trazer
+// a lista no nome da bebida. A interpretação fica em backend/juice_ingredients.py.
+export async function recentDrinkRows(connectors, ownerId) {
+  const endDate = saoPauloNow().data;
+  const params = new URLSearchParams({
+    select: "data,horario,item,quantidade",
+    owner_id: `eq.${requireOwnerId(ownerId)}`,
+    evento_tipo: "eq.alimentacao",
+    data: `gte.${shiftDate(endDate, -6)}`,
+    or: "(item.ilike.*suco*,item.ilike.*vitamina*,item.ilike.*smoothie*)",
+    order: "data.desc,horario.desc",
+    limit: "200",
+  });
+  const response = await supabaseRequest(
+    connectors, `/rest/v1/${ALIMENTACAO_TABLE}?${params.toString()}`,
+  );
+  return { ok: true, rows: await response.json() };
+}
+
 function shiftDate(dateText, days) {
   const date = new Date(`${dateText}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
@@ -2242,6 +2262,10 @@ async function main() {
   if (action === "weekly-meals") {
     const payload = await readJsonInput();
     return weeklyMeals(connectors, payload.end_date, payload.owner_id);
+  }
+  if (action === "recent-drinks") {
+    const payload = await readJsonInput();
+    return recentDrinkRows(connectors, payload.owner_id);
   }
   if (action === "context") {
     const payload = await readJsonInput();
